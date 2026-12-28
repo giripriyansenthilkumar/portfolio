@@ -81,7 +81,9 @@ body {
   align-items: center;
   justify-content: center;
   flex-direction: column;
-  background: radial-gradient(ellipse at center, #001a3a 0%, #000510 70%);
+  background:
+    radial-gradient(ellipse 76% 34% at 50% 71%, rgba(255, 181, 126, 0.62) 0%, rgba(239, 128, 117, 0.28) 36%, transparent 78%),
+    linear-gradient(180deg, #1d2b42 0%, #4b455d 36%, #927184 56%, #efa77d 67%, #8e6870 72%, #122a43 100%);
   overflow: hidden;
   transition: opacity 1.4s ease, transform 1.4s ease;
 }

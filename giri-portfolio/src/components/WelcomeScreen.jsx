@@ -31,7 +31,7 @@ function BoatCanvas({ onDiveStart, diveTriggered }) {
     const ctx = canvas.getContext('2d');
     let W, H;
     const S = stateRef.current;
-    const BOAT_SCALE = 1.25;
+    const BOAT_SCALE = 1.12;
 
     const resize = () => {
       W = canvas.width = window.innerWidth;
@@ -239,7 +239,7 @@ function BoatCanvas({ onDiveStart, diveTriggered }) {
       ctx.translate(x, y);
       ctx.rotate(angle);
 
-      const s = 52;
+      const s = 46;
       const kickL = Math.sin(phase * 3.5) * 0.15;
       const kickR = -kickL;
       const armL = Math.sin(phase * 3.5 + 0.4) * 0.1;
@@ -356,10 +356,10 @@ function BoatCanvas({ onDiveStart, diveTriggered }) {
       const wY = H * 0.72;
 
       const og = ctx.createLinearGradient(0, wY, 0, H);
-      og.addColorStop(0,   'rgba(0,90,220,0.88)');
-      og.addColorStop(0.25,'rgba(0,60,175,0.92)');
-      og.addColorStop(0.6, 'rgba(0,35,130,0.95)');
-      og.addColorStop(1,   'rgba(0,15,75,0.98)');
+      og.addColorStop(0,   'rgba(142,104,112,0.94)');
+      og.addColorStop(0.12,'rgba(49,105,126,0.96)');
+      og.addColorStop(0.4, 'rgba(13,66,103,0.97)');
+      og.addColorStop(1,   'rgba(3,24,57,0.99)');
       ctx.fillStyle = og;
       ctx.beginPath();
       ctx.moveTo(0, wY);
@@ -367,8 +367,32 @@ function BoatCanvas({ onDiveStart, diveTriggered }) {
       ctx.lineTo(W, H); ctx.lineTo(0, H);
       ctx.closePath(); ctx.fill();
 
+      // Sunset light breaks into shifting fragments across the surface.
+      ctx.save();
+      ctx.globalCompositeOperation = 'screen';
+      const reflection = ctx.createRadialGradient(W / 2, wY, 0, W / 2, wY, W * 0.27);
+      reflection.addColorStop(0, 'rgba(255,190,139,0.3)');
+      reflection.addColorStop(0.42, 'rgba(255,158,125,0.12)');
+      reflection.addColorStop(1, 'rgba(255,158,125,0)');
+      ctx.fillStyle = reflection;
+      ctx.fillRect(0, wY - 20, W, H - wY + 20);
+      for (let i = 0; i < 26; i++) {
+        const depth = (i + 1) / 27;
+        const y = wY + depth * H * 0.23 + Math.sin(S.waveT * 1.3 + i) * 3;
+        const spread = 12 + depth * W * 0.13;
+        const x = W / 2 + Math.sin(S.waveT * 0.45 + i * 0.7) * spread * 0.35;
+        const width = (18 + ((i * 17) % 35)) * (1 + depth);
+        ctx.strokeStyle = `rgba(255,204,157,${0.19 * (1 - depth)})`;
+        ctx.lineWidth = 1 + depth * 1.5;
+        ctx.beginPath();
+        ctx.moveTo(x - width / 2, y);
+        ctx.quadraticCurveTo(x, y + Math.sin(S.waveT + i) * 2, x + width / 2, y);
+        ctx.stroke();
+      }
+      ctx.restore();
+
       // Surface gloss
-      ctx.strokeStyle='rgba(140,230,255,0.55)'; ctx.lineWidth=2.2;
+      ctx.strokeStyle='rgba(255,215,181,0.52)'; ctx.lineWidth=2.2;
       ctx.beginPath();
       for (let x = 0; x <= W; x += 5) {
         if (x===0) ctx.moveTo(x, wY + waveAt(x));
@@ -377,7 +401,7 @@ function BoatCanvas({ onDiveStart, diveTriggered }) {
       ctx.stroke();
 
       // Second wave layer
-      ctx.strokeStyle='rgba(90,180,255,0.28)'; ctx.lineWidth=1.8;
+      ctx.strokeStyle='rgba(151,213,225,0.25)'; ctx.lineWidth=1.8;
       ctx.beginPath();
       for (let x = 0; x <= W; x += 5) {
         const y2 = wY + Math.sin(x*0.009 + S.waveT*0.75 + 1.2)*15 + Math.sin(x*0.018 + S.waveT)*7;
@@ -386,11 +410,11 @@ function BoatCanvas({ onDiveStart, diveTriggered }) {
       ctx.stroke();
 
       // Foam flecks
-      ctx.fillStyle='rgba(220,245,255,0.4)';
+      ctx.fillStyle='rgba(235,228,218,0.32)';
       for (let i=0; i<12; i++) {
         const fx = (i/12)*W + Math.sin(S.waveT*0.5 + i*0.8)*30;
-        const fy = wY + waveAt(fx) + Math.random()*4-2;
-        ctx.beginPath(); ctx.ellipse(fx, fy, Math.random()*12+4, 2, 0, 0, Math.PI*2); ctx.fill();
+        const fy = wY + waveAt(fx) + Math.sin(S.waveT + i) * 2;
+        ctx.beginPath(); ctx.ellipse(fx, fy, 4 + (i % 5) * 2, 1.5, 0, 0, Math.PI*2); ctx.fill();
       }
     };
 
@@ -450,8 +474,8 @@ function BoatCanvas({ onDiveStart, diveTriggered }) {
       /* ── Diver arc ── */
       if (S.diverVisible && !S.diving) {
         drawFallingDiver(
-          S.boatX + 46 * sc,
-          S.boatY - 47 * sc - 28,
+          S.boatX,
+          S.boatY - 47 * sc - 34,
           0,
           S.waveT,
         );
@@ -461,12 +485,12 @@ function BoatCanvas({ onDiveStart, diveTriggered }) {
 
         if (t < 130) {
           const p = t / 130;
-          const startX = S.boatX + 46 * sc;
-          const startY = S.boatY - 47 * sc - 28;
-          const endX   = S.boatX + 62;
-          const endY   = wY + waveAt(S.boatX + 35) + 18;
-          const ctrlX  = S.boatX + 100;
-          const ctrlY  = S.boatY - 190;
+          const startX = S.boatX;
+          const startY = S.boatY - 47 * sc - 34;
+          const endX   = S.boatX;
+          const endY   = wY + waveAt(S.boatX) + 18;
+          const ctrlX  = S.boatX + 12;
+          const ctrlY  = S.boatY - 172;
 
           const bx = (1-p)**2 * startX + 2*(1-p)*p*ctrlX + p**2 * endX;
           const by = (1-p)**2 * startY + 2*(1-p)*p*ctrlY + p**2 * endY;
@@ -478,7 +502,7 @@ function BoatCanvas({ onDiveStart, diveTriggered }) {
 
           drawFallingDiver(bx, by, ang, t);
 
-          if (t === 124) spawnSplash(bx, wY + waveAt(bx));
+          if (t === 124) spawnSplash(S.boatX, wY + waveAt(S.boatX));
         } else {
           S.diverVisible = false;
           if (!S.completionSent) {
@@ -546,14 +570,14 @@ function BoatCanvas({ onDiveStart, diveTriggered }) {
 
 /* ── Stars ── */
 function Stars() {
-  const stars = Array.from({ length: 180 }, (_, i) => ({
+  const stars = Array.from({ length: 90 }, (_, i) => ({
     id: i,
     left: Math.random() * 100,
-    top: Math.random() * 75,
-    size: Math.random() * 2.2 + 0.8,
+    top: Math.random() * 42,
+    size: Math.random() * 1.6 + 0.6,
     delay: Math.random() * 5,
     dur: Math.random() * 4 + 1.5,
-    opacity: Math.random() * 0.75 + 0.2,
+    opacity: Math.random() * 0.35 + 0.08,
   }));
 
   return (
