@@ -229,8 +229,71 @@ export function Skills() {
 }
 
 /* ── PROJECTS ── */
-export function Projects() {
+export function Projects({ active }) {
   const ref = useReveal();
+  const sectionRef = useRef(null);
+  const stageRef = useRef(null);
+
+  useEffect(() => {
+    if (!active) return undefined;
+    const section = sectionRef.current;
+    const stage = stageRef.current;
+    const track = ref.current;
+    if (!section || !stage || !track) return undefined;
+    const inner = stage.querySelector('.section-inner');
+    if (!inner) return undefined;
+
+    let travel = 0;
+    let startOffset = 0;
+    let frameId = 0;
+
+    const updatePosition = () => {
+      frameId = 0;
+      const scrollRange = section.offsetHeight - window.innerHeight;
+      const progress = scrollRange > 0
+        ? Math.max(0, Math.min(1, -section.getBoundingClientRect().top / scrollRange))
+        : 0;
+      const shift = travel * progress;
+      const center = inner.clientWidth / 2;
+
+      track.style.transform = `translate3d(${startOffset - shift}px, 0, 0)`;
+      Array.from(track.children).forEach((slide) => {
+        const slideCenter = slide.offsetLeft + slide.offsetWidth / 2 + startOffset - shift;
+        const relative = Math.max(-1, Math.min(1, (slideCenter - center) / (center || 1)));
+        slide.style.transform = `rotateY(${-relative * 26}deg)`;
+      });
+    };
+
+    const schedulePosition = () => {
+      if (!frameId) frameId = requestAnimationFrame(updatePosition);
+    };
+
+    const measure = () => {
+      const firstSlide = track.firstElementChild;
+      if (!firstSlide) return;
+      travel = Math.max(0, track.scrollWidth - firstSlide.offsetWidth);
+      startOffset = Math.max(0, (inner.clientWidth - firstSlide.offsetWidth) / 2);
+      section.style.height = `${window.innerHeight + travel}px`;
+      schedulePosition();
+    };
+
+    measure();
+    const resizeObserver = new ResizeObserver(measure);
+    resizeObserver.observe(inner);
+    resizeObserver.observe(track);
+    window.addEventListener('scroll', schedulePosition, { passive: true });
+    window.addEventListener('resize', measure);
+    return () => {
+      resizeObserver.disconnect();
+      window.removeEventListener('scroll', schedulePosition);
+      window.removeEventListener('resize', measure);
+      if (frameId) cancelAnimationFrame(frameId);
+      section.style.removeProperty('height');
+      track.style.removeProperty('transform');
+      Array.from(track.children).forEach((slide) => slide.style.removeProperty('transform'));
+    };
+  }, [active, ref]);
+
   const projects = [
     {
       num: '01',
@@ -268,37 +331,40 @@ export function Projects() {
   ];
 
   return (
-    <section id="projects" className="section">
-      <div className="section-inner">
-        <span className="section-depth">≈ 400m depth · Midnight Zone</span>
-        <h2 className="section-title">Projects</h2>
-        <div className="projects-grid stagger" ref={ref}>
-          {projects.map((p, i) => (
-            <GlassCard
-              key={i}
-              style={{
-                position: 'relative',
-                ...(p.badge ? { borderColor: 'rgba(0,180,255,0.35)', background: 'rgba(0,60,150,0.08)' } : {}),
-              }}
-            >
-              <span className="project-num" style={p.badge ? { color: 'rgba(0,229,255,0.1)' } : {}}>{p.num}</span>
-              <div className="project-stack">
-                {p.stack.map((s, j) => <span key={j} className="project-tag">{s}</span>)}
+    <section id="projects" className="section projects-section" ref={sectionRef}>
+      <div className="projects-stage" ref={stageRef}>
+        <div className="section-inner">
+          <span className="section-depth">≈ 400m depth · Midnight Zone</span>
+          <h2 className="section-title">Projects</h2>
+          <div className="projects-grid stagger" ref={ref}>
+            {projects.map((p, i) => (
+              <div className="project-slide" key={i}>
+                <GlassCard
+                  style={{
+                    position: 'relative',
+                    ...(p.badge ? { borderColor: 'rgba(0,180,255,0.35)', background: 'rgba(0,60,150,0.08)' } : {}),
+                  }}
+                >
+                  <span className="project-num" style={p.badge ? { color: 'rgba(0,229,255,0.1)' } : {}}>{p.num}</span>
+                  <div className="project-stack">
+                    {p.stack.map((s, j) => <span key={j} className="project-tag">{s}</span>)}
+                  </div>
+                  <h3 className="project-title">{p.title}</h3>
+                  <p className="project-subtitle">{p.subtitle}</p>
+                  <p className="project-desc">{p.desc}</p>
+                  {p.link ? (
+                    <a href={p.link} target="_blank" rel="noreferrer" className="project-link">
+                      🔗 View on GitHub →
+                    </a>
+                  ) : (
+                    <span className="project-link" style={{ color: 'var(--teal)', border: 'none' }}>
+                      {p.badge}
+                    </span>
+                  )}
+                </GlassCard>
               </div>
-              <h3 className="project-title">{p.title}</h3>
-              <p className="project-subtitle">{p.subtitle}</p>
-              <p className="project-desc">{p.desc}</p>
-              {p.link ? (
-                <a href={p.link} target="_blank" rel="noreferrer" className="project-link">
-                  🔗 View on GitHub →
-                </a>
-              ) : (
-                <span className="project-link" style={{ color: 'var(--teal)', border: 'none' }}>
-                  {p.badge}
-                </span>
-              )}
-            </GlassCard>
-          ))}
+            ))}
+          </div>
         </div>
       </div>
     </section>

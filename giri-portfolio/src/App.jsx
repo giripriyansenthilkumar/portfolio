@@ -111,7 +111,7 @@ export default function App() {
         <Hero />
         <Experience onCardClick={openModal} />
         <Skills />
-        <Projects />
+        <Projects active={hasEntered} />
         <Education />
         <Achievements onCardClick={openModal} />
         <Certifications onCardClick={openModal} />

@@ -1,9 +1,9 @@
 import { useEffect, useRef } from 'react';
 
 const DEPTH_ZONES = [
-  { d: 0,    r: 0, g: 70,  b: 155 },
-  { d: 0.12, r: 0, g: 58,  b: 135 },
-  { d: 0.25, r: 0, g: 42,  b: 110 },
+  { d: 0,    r: 8, g: 108, b: 155 },
+  { d: 0.12, r: 4, g: 80,  b: 132 },
+  { d: 0.25, r: 2, g: 54,  b: 105 },
   { d: 0.40, r: 0, g: 28,  b: 85  },
   { d: 0.55, r: 0, g: 18,  b: 62  },
   { d: 0.70, r: 0, g: 10,  b: 42  },
@@ -143,6 +143,18 @@ export default function OceanCanvas({ scrollDepth }) {
       bg.addColorStop(0.42, `rgb(${Math.max(0, col.r - 2)},${Math.max(0, col.g - 9)},${Math.max(0, col.b - 18)})`);
       bg.addColorStop(1, `rgb(0,${Math.max(0, col.g >> 2)},${Math.max(0, col.b >> 1)})`);
       ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+
+      if (dep < 0.58) {
+        const haze = ctx.createRadialGradient(W * 0.5, H * 0.02, 0, W * 0.5, H * 0.02, H * 0.9);
+        haze.addColorStop(0, `rgba(174,235,255,${(0.13 * (1 - dep / 0.58)).toFixed(3)})`);
+        haze.addColorStop(0.35, `rgba(65,170,215,${(0.055 * (1 - dep / 0.58)).toFixed(3)})`);
+        haze.addColorStop(1, 'rgba(0,80,150,0)');
+        ctx.save();
+        ctx.globalCompositeOperation = 'screen';
+        ctx.fillStyle = haze;
+        ctx.fillRect(0, 0, W, H);
+        ctx.restore();
+      }
 
       // Rays
       ctx.save(); ctx.globalCompositeOperation = 'screen';

@@ -1,26 +1,28 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 /* ════════════════════════════════════════════════════
-   BOAT CANVAS  –  sailing boat + diver dive sequence
+   BOAT CANVAS  –  fishing boat arrival + diver dive sequence
 ════════════════════════════════════════════════════ */
 function BoatCanvas({ onDiveStart, diveTriggered }) {
   const canvasRef = useRef(null);
   const stateRef = useRef({
-    boatX: -500,
+    boatX: 0,
     boatY: 0,
-    targetX: null,
     sailing: true,
+    docked: false,
     diving: false,
+    diveRequested: false,
     divePhase: 0,
     diverVisible: false,
+    positioned: false,
+    completionSent: false,
     splashParticles: [],
-    wakes: [],
     ripples: [],
     waveT: 0,
   });
 
   useEffect(() => {
-    if (diveTriggered) stateRef.current.targetX = 'center';
+    stateRef.current.diveRequested = diveTriggered;
   }, [diveTriggered]);
 
   useEffect(() => {
@@ -29,12 +31,17 @@ function BoatCanvas({ onDiveStart, diveTriggered }) {
     const ctx = canvas.getContext('2d');
     let W, H;
     const S = stateRef.current;
-    const BOAT_SCALE = 2.2;   // ← large ship
+    const BOAT_SCALE = 1.12;
 
     const resize = () => {
       W = canvas.width = window.innerWidth;
       H = canvas.height = window.innerHeight;
-      if (S.boatX < 0) S.boatX = -500;
+      if (!S.positioned) {
+        S.boatX = W + 240;
+        S.positioned = true;
+      } else if (S.docked) {
+        S.boatX = W / 2;
+      }
     };
     resize();
     window.addEventListener('resize', resize);
@@ -50,9 +57,10 @@ function BoatCanvas({ onDiveStart, diveTriggered }) {
     };
 
     /* ══ REALISTIC SHIP drawing ════════════════════════ */
-    const drawBoat = (x, y, sc = 1) => {
+    const drawBoat = (x, y, sc = 1, angle = 0) => {
       ctx.save();
       ctx.translate(x, y);
+      ctx.rotate(angle);
       ctx.scale(sc, sc);
 
       // ── Shadow beneath hull ──
@@ -158,107 +166,43 @@ function BoatCanvas({ onDiveStart, diveTriggered }) {
         ctx.stroke();
       }
 
-      // ── Forward mast ──
-      const mastGrad = ctx.createLinearGradient(-2, -47, 3, -180);
-      mastGrad.addColorStop(0, '#7A5C3A');
-      mastGrad.addColorStop(0.5, '#9A7C5A');
-      mastGrad.addColorStop(1, '#6A4C2A');
-      ctx.strokeStyle = mastGrad;
-      ctx.lineWidth = 7;
+      // Fishing rods and their fine lines
+      ctx.strokeStyle = '#49351f';
+      ctx.lineWidth = 2.5;
       ctx.lineCap = 'round';
       ctx.beginPath();
-      ctx.moveTo(-10, -47); ctx.lineTo(-12, -195);
+      ctx.moveTo(-42, -47); ctx.lineTo(-58, -112);
+      ctx.moveTo(48, -47); ctx.lineTo(66, -124);
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(190,225,230,0.55)';
+      ctx.lineWidth = 0.8;
+      ctx.beginPath();
+      ctx.moveTo(-58, -112); ctx.quadraticCurveTo(-78, -80, -70, -34);
+      ctx.moveTo(66, -124); ctx.quadraticCurveTo(88, -75, 78, -28);
       ctx.stroke();
 
-      // ── Rear mast (shorter) ──
-      ctx.lineWidth = 5.5;
+      // Deck crates and a bundled fishing net
+      ctx.fillStyle = '#6f4a28';
+      ctx.fillRect(48, -35, 18, 12);
+      ctx.strokeStyle = 'rgba(225,190,130,0.55)';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(48, -35, 18, 12);
+      ctx.strokeStyle = 'rgba(205,220,210,0.55)';
+      ctx.lineWidth = 1.5;
       ctx.beginPath();
-      ctx.moveTo(45, -47); ctx.lineTo(44, -155);
+      ctx.moveTo(-70, -36); ctx.quadraticCurveTo(-54, -56, -38, -36);
+      ctx.moveTo(-66, -42); ctx.lineTo(-42, -42);
+      ctx.moveTo(-62, -47); ctx.lineTo(-46, -47);
       ctx.stroke();
 
-      // ── Main sail (large billowing) ──
-      const ms = ctx.createLinearGradient(-75, -185, 40, -50);
-      ms.addColorStop(0,   'rgba(248,252,255,0.97)');
-      ms.addColorStop(0.3, 'rgba(215,235,255,0.92)');
-      ms.addColorStop(0.7, 'rgba(185,215,245,0.85)');
-      ms.addColorStop(1,   'rgba(155,190,230,0.78)');
-      ctx.fillStyle = ms;
-      ctx.beginPath();
-      ctx.moveTo(-12, -192);
-      ctx.bezierCurveTo(-18, -155, -88, -120, -78, -52);
-      ctx.lineTo(-8, -52);
-      ctx.closePath();
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(120,170,220,0.35)';
-      ctx.lineWidth = 1.2;
-      ctx.stroke();
-      // Sail highlight sheen
-      ctx.strokeStyle = 'rgba(255,255,255,0.45)';
+      // Radio aerial and deck light
+      ctx.strokeStyle = '#9b8a6c';
       ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.moveTo(-14, -178);
-      ctx.bezierCurveTo(-28, -145, -52, -110, -45, -65);
+      ctx.moveTo(20, -75); ctx.lineTo(20, -112);
       ctx.stroke();
-      // Horizontal boom at bottom of sail
-      ctx.strokeStyle = '#7A5C3A';
-      ctx.lineWidth = 5;
-      ctx.beginPath();
-      ctx.moveTo(-12, -52); ctx.lineTo(-82, -52);
-      ctx.stroke();
-
-      // ── Fore sail ──
-      const fs = ctx.createLinearGradient(-12, -185, 44, -52);
-      fs.addColorStop(0,   'rgba(240,250,255,0.93)');
-      fs.addColorStop(0.5, 'rgba(200,228,255,0.85)');
-      fs.addColorStop(1,   'rgba(170,205,245,0.78)');
-      ctx.fillStyle = fs;
-      ctx.beginPath();
-      ctx.moveTo(-12, -186);
-      ctx.bezierCurveTo(-6, -148, 65, -115, 58, -52);
-      ctx.lineTo(-8, -52);
-      ctx.closePath();
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(120,170,220,0.3)';
-      ctx.lineWidth = 1;
-      ctx.stroke();
-
-      // ── Rear sail ──
-      const rs = ctx.createLinearGradient(44, -150, 90, -52);
-      rs.addColorStop(0,   'rgba(230,245,255,0.9)');
-      rs.addColorStop(1,   'rgba(160,200,240,0.78)');
-      ctx.fillStyle = rs;
-      ctx.beginPath();
-      ctx.moveTo(44, -150);
-      ctx.bezierCurveTo(48, -115, 96, -90, 88, -52);
-      ctx.lineTo(42, -52);
-      ctx.closePath();
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(120,160,210,0.3)';
-      ctx.lineWidth = 1;
-      ctx.stroke();
-
-      // ── Rigging lines ──
-      ctx.strokeStyle = 'rgba(160,130,80,0.5)';
-      ctx.lineWidth = 1.2;
-      [
-        [[-12,-190],[-82,-52]], [[-12,-190],[60,-52]],
-        [[-12,-190],[90,-30]], [[44,-150],[90,-30]],
-        [[-12,-190],[-12,-52]],
-      ].forEach(([[x1,y1],[x2,y2]]) => {
-        ctx.beginPath(); ctx.moveTo(x1,y1); ctx.lineTo(x2,y2); ctx.stroke();
-      });
-
-      // ── Masthead flag ──
-      ctx.fillStyle = '#00e5ff';
-      ctx.beginPath();
-      ctx.moveTo(-12, -196);
-      ctx.lineTo(14, -188);
-      ctx.lineTo(-12, -180);
-      ctx.closePath();
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(0,229,255,0.5)';
-      ctx.lineWidth = 1;
-      ctx.stroke();
+      ctx.fillStyle = '#ffd27a';
+      ctx.beginPath(); ctx.arc(20, -113, 2.8, 0, Math.PI * 2); ctx.fill();
 
       // ── Anchor chain ──
       ctx.strokeStyle = 'rgba(150,130,100,0.45)';
@@ -295,7 +239,7 @@ function BoatCanvas({ onDiveStart, diveTriggered }) {
       ctx.translate(x, y);
       ctx.rotate(angle);
 
-      const s = 52;
+      const s = 46;
       const kickL = Math.sin(phase * 3.5) * 0.15;
       const kickR = -kickL;
       const armL = Math.sin(phase * 3.5 + 0.4) * 0.1;
@@ -389,12 +333,12 @@ function BoatCanvas({ onDiveStart, diveTriggered }) {
 
     /* ── Splash particles ───────────────────────────── */
     const spawnSplash = (x, y) => {
-      for (let i = 0; i < 35; i++) {
-        const angle = Math.PI + (Math.random() - 0.5) * Math.PI;
+      for (let i = 0; i < 60; i++) {
+        const angle = -Math.PI / 2 + (Math.random() - 0.5) * Math.PI;
         const speed = Math.random() * 8 + 2.5;
         S.splashParticles.push({
           x, y,
-          vx: Math.cos(angle) * speed * (0.5 + Math.random()),
+          vx: Math.cos(angle) * speed,
           vy: Math.sin(angle) * speed - Math.random() * 3,
           r: Math.random() * 5 + 1.5,
           al: Math.random() * 0.8 + 0.2,
@@ -403,7 +347,8 @@ function BoatCanvas({ onDiveStart, diveTriggered }) {
         });
       }
       S.ripples.push({ x, y, r: 4, maxR: 150, life: 1 });
-      S.ripples.push({ x, y: y+14, r: 2, maxR: 90, life: 1 });
+      S.ripples.push({ x, y: y + 14, r: 2, maxR: 90, life: 1 });
+      S.ripples.push({ x, y, r: 8, maxR: 52, life: 1, foam: true });
     };
 
     /* ── Ocean waves ────────────────────────────────── */
@@ -411,10 +356,10 @@ function BoatCanvas({ onDiveStart, diveTriggered }) {
       const wY = H * 0.72;
 
       const og = ctx.createLinearGradient(0, wY, 0, H);
-      og.addColorStop(0,   'rgba(0,90,220,0.88)');
-      og.addColorStop(0.25,'rgba(0,60,175,0.92)');
-      og.addColorStop(0.6, 'rgba(0,35,130,0.95)');
-      og.addColorStop(1,   'rgba(0,15,75,0.98)');
+      og.addColorStop(0,   'rgba(142,104,112,0.94)');
+      og.addColorStop(0.12,'rgba(49,105,126,0.96)');
+      og.addColorStop(0.4, 'rgba(13,66,103,0.97)');
+      og.addColorStop(1,   'rgba(3,24,57,0.99)');
       ctx.fillStyle = og;
       ctx.beginPath();
       ctx.moveTo(0, wY);
@@ -422,8 +367,32 @@ function BoatCanvas({ onDiveStart, diveTriggered }) {
       ctx.lineTo(W, H); ctx.lineTo(0, H);
       ctx.closePath(); ctx.fill();
 
+      // Sunset light breaks into shifting fragments across the surface.
+      ctx.save();
+      ctx.globalCompositeOperation = 'screen';
+      const reflection = ctx.createRadialGradient(W / 2, wY, 0, W / 2, wY, W * 0.27);
+      reflection.addColorStop(0, 'rgba(255,190,139,0.3)');
+      reflection.addColorStop(0.42, 'rgba(255,158,125,0.12)');
+      reflection.addColorStop(1, 'rgba(255,158,125,0)');
+      ctx.fillStyle = reflection;
+      ctx.fillRect(0, wY - 20, W, H - wY + 20);
+      for (let i = 0; i < 26; i++) {
+        const depth = (i + 1) / 27;
+        const y = wY + depth * H * 0.23 + Math.sin(S.waveT * 1.3 + i) * 3;
+        const spread = 12 + depth * W * 0.13;
+        const x = W / 2 + Math.sin(S.waveT * 0.45 + i * 0.7) * spread * 0.35;
+        const width = (18 + ((i * 17) % 35)) * (1 + depth);
+        ctx.strokeStyle = `rgba(255,204,157,${0.19 * (1 - depth)})`;
+        ctx.lineWidth = 1 + depth * 1.5;
+        ctx.beginPath();
+        ctx.moveTo(x - width / 2, y);
+        ctx.quadraticCurveTo(x, y + Math.sin(S.waveT + i) * 2, x + width / 2, y);
+        ctx.stroke();
+      }
+      ctx.restore();
+
       // Surface gloss
-      ctx.strokeStyle='rgba(140,230,255,0.55)'; ctx.lineWidth=2.2;
+      ctx.strokeStyle='rgba(255,215,181,0.52)'; ctx.lineWidth=2.2;
       ctx.beginPath();
       for (let x = 0; x <= W; x += 5) {
         if (x===0) ctx.moveTo(x, wY + waveAt(x));
@@ -432,7 +401,7 @@ function BoatCanvas({ onDiveStart, diveTriggered }) {
       ctx.stroke();
 
       // Second wave layer
-      ctx.strokeStyle='rgba(90,180,255,0.28)'; ctx.lineWidth=1.8;
+      ctx.strokeStyle='rgba(151,213,225,0.25)'; ctx.lineWidth=1.8;
       ctx.beginPath();
       for (let x = 0; x <= W; x += 5) {
         const y2 = wY + Math.sin(x*0.009 + S.waveT*0.75 + 1.2)*15 + Math.sin(x*0.018 + S.waveT)*7;
@@ -441,24 +410,24 @@ function BoatCanvas({ onDiveStart, diveTriggered }) {
       ctx.stroke();
 
       // Foam flecks
-      ctx.fillStyle='rgba(220,245,255,0.4)';
+      ctx.fillStyle='rgba(235,228,218,0.32)';
       for (let i=0; i<12; i++) {
         const fx = (i/12)*W + Math.sin(S.waveT*0.5 + i*0.8)*30;
-        const fy = wY + waveAt(fx) + Math.random()*4-2;
-        ctx.beginPath(); ctx.ellipse(fx, fy, Math.random()*12+4, 2, 0, 0, Math.PI*2); ctx.fill();
+        const fy = wY + waveAt(fx) + Math.sin(S.waveT + i) * 2;
+        ctx.beginPath(); ctx.ellipse(fx, fy, 4 + (i % 5) * 2, 1.5, 0, 0, Math.PI*2); ctx.fill();
       }
     };
 
     /* ── Boat wake ──────────────────────────────────── */
     const drawWake = (x, y) => {
-      if (!S.sailing && !S.targetX) return;
+      if (!S.sailing && !S.diving) return;
       ctx.save(); ctx.globalAlpha = 0.28;
       for (let i = 1; i <= 6; i++) {
         ctx.strokeStyle = `rgba(200,240,255,${0.28 - i*0.04})`;
         ctx.lineWidth = i * 2.5;
         ctx.beginPath();
-        ctx.moveTo(x - 88, y + 8);
-        ctx.bezierCurveTo(x-140-i*22, y+8, x-170-i*24, y+18+i*4, x-240-i*32, y+28+i*6);
+        ctx.moveTo(x + 88, y + 8);
+        ctx.bezierCurveTo(x+140+i*22, y+8, x+170+i*24, y+18+i*4, x+240+i*32, y+28+i*6);
         ctx.stroke();
       }
       ctx.restore();
@@ -475,28 +444,24 @@ function BoatCanvas({ onDiveStart, diveTriggered }) {
       const sc = BOAT_SCALE;
       const wH = waveAt(S.boatX);
       S.boatY = wY + wH - 30 * sc;
+      const boatAngle = Math.atan2(
+        waveAt(S.boatX + 20) - waveAt(S.boatX - 20),
+        40,
+      ) * 0.35;
 
-      /* ── Sail to center ── */
-      if (S.targetX === 'center') {
-        const cx = W / 2;
-        if (S.boatX < cx - 15) {
-          S.boatX += 4.5;
-        } else {
-          // Arrived → launch diver
-          S.targetX = null;
-          S.sailing  = false;
-          S.diving   = true;
-          S.divePhase = 0;
+      if (!S.docked) {
+        S.boatX -= 3.8;
+        if (S.boatX <= W / 2) {
+          S.boatX = W / 2;
+          S.docked = true;
+          S.sailing = false;
           S.diverVisible = true;
-          spawnSplash(S.boatX, wY + waveAt(S.boatX));
-          setTimeout(() => onDiveStart(), 1600);
         }
       }
 
-      /* ── Normal sailing ── */
-      if (!S.diving && S.targetX !== 'center') {
-        S.boatX += 1.6;
-        if (S.boatX > W + 600) S.boatX = -500;
+      if (S.docked && S.diveRequested && !S.diving) {
+        S.diving = true;
+        S.divePhase = 0;
       }
 
       /* ── Draw scene ── */
@@ -504,21 +469,28 @@ function BoatCanvas({ onDiveStart, diveTriggered }) {
       drawWake(S.boatX, S.boatY);
 
       // Boat (behind diver splash)
-      drawBoat(S.boatX, S.boatY, sc);
+      drawBoat(S.boatX, S.boatY, sc, boatAngle);
 
       /* ── Diver arc ── */
-      if (S.diverVisible) {
+      if (S.diverVisible && !S.diving) {
+        drawFallingDiver(
+          S.boatX,
+          S.boatY - 47 * sc - 34,
+          0,
+          S.waveT,
+        );
+      } else if (S.diving && S.diverVisible) {
         S.divePhase += 1;
         const t = S.divePhase;
 
         if (t < 130) {
           const p = t / 130;
-          const startX = S.boatX + 15;
-          const startY = S.boatY - 48 * sc; // from deck level
-          const endX   = S.boatX + 35;
-          const endY   = wY + waveAt(S.boatX + 35) + 18;
-          const ctrlX  = S.boatX + 95;
-          const ctrlY  = S.boatY - 260;
+          const startX = S.boatX;
+          const startY = S.boatY - 47 * sc - 34;
+          const endX   = S.boatX;
+          const endY   = wY + waveAt(S.boatX) + 18;
+          const ctrlX  = S.boatX + 12;
+          const ctrlY  = S.boatY - 172;
 
           const bx = (1-p)**2 * startX + 2*(1-p)*p*ctrlX + p**2 * endX;
           const by = (1-p)**2 * startY + 2*(1-p)*p*ctrlY + p**2 * endY;
@@ -530,9 +502,13 @@ function BoatCanvas({ onDiveStart, diveTriggered }) {
 
           drawFallingDiver(bx, by, ang, t);
 
-          if (t === 105) spawnSplash(bx, wY + waveAt(bx));
+          if (t === 124) spawnSplash(S.boatX, wY + waveAt(S.boatX));
         } else {
           S.diverVisible = false;
+          if (!S.completionSent) {
+            S.completionSent = true;
+            onDiveStart();
+          }
         }
       }
 
@@ -556,9 +532,18 @@ function BoatCanvas({ onDiveStart, diveTriggered }) {
       S.ripples.forEach(r => {
         r.r   += (r.maxR - r.r) * 0.04;
         r.life -= 0.013;
-        ctx.beginPath(); ctx.arc(r.x, r.y, r.r, 0, Math.PI*2);
-        ctx.strokeStyle = `rgba(140,230,255,${r.life * 0.55})`;
-        ctx.lineWidth = 2.5; ctx.stroke();
+        ctx.save();
+        ctx.translate(r.x, r.y);
+        ctx.scale(1, 0.3);
+        ctx.beginPath(); ctx.arc(0, 0, r.r, 0, Math.PI*2);
+        ctx.strokeStyle = `rgba(140,230,255,${r.life * (r.foam ? 0.8 : 0.55)})`;
+        ctx.lineWidth = r.foam ? 5 : 2.5;
+        if (r.foam) {
+          ctx.fillStyle = `rgba(220,250,255,${r.life * 0.18})`;
+          ctx.fill();
+        }
+        ctx.stroke();
+        ctx.restore();
       });
 
       animId = requestAnimationFrame(frame);
@@ -585,14 +570,14 @@ function BoatCanvas({ onDiveStart, diveTriggered }) {
 
 /* ── Stars ── */
 function Stars() {
-  const stars = Array.from({ length: 180 }, (_, i) => ({
+  const stars = Array.from({ length: 90 }, (_, i) => ({
     id: i,
     left: Math.random() * 100,
-    top: Math.random() * 75,
-    size: Math.random() * 2.2 + 0.8,
+    top: Math.random() * 42,
+    size: Math.random() * 1.6 + 0.6,
     delay: Math.random() * 5,
     dur: Math.random() * 4 + 1.5,
-    opacity: Math.random() * 0.75 + 0.2,
+    opacity: Math.random() * 0.35 + 0.08,
   }));
 
   return (
@@ -623,30 +608,38 @@ function Stars() {
 export default function WelcomeScreen({ onEnter }) {
   const [diveTriggered, setDiveTriggered] = useState(false);
   const [exiting, setExiting] = useState(false);
+  const diveTriggeredRef = useRef(false);
 
-  const handleDiveStart = () => {
+  const handleDiveStart = useCallback(() => {
     setExiting(true);
     setTimeout(() => onEnter(), 1500);
-  };
+  }, [onEnter]);
 
-  const handleClick = () => {
-    if (diveTriggered) return;
+  const handleClick = useCallback(() => {
+    if (diveTriggeredRef.current) return;
+    diveTriggeredRef.current = true;
     setDiveTriggered(true);
-  };
+  }, []);
 
   useEffect(() => {
-    const onKey   = (e) => { if (!diveTriggered && ['Enter',' ','ArrowDown'].includes(e.key)) handleClick(); };
-    const onWheel = ()  => { if (!diveTriggered) handleClick(); };
-    const onTouch = ()  => { if (!diveTriggered) handleClick(); };
+    if (diveTriggered) return undefined;
+    const onKey = (e) => {
+      if (['Enter', ' ', 'ArrowDown'].includes(e.key)) handleClick();
+    };
+    const onPointer = () => handleClick();
+    const onWheel = () => handleClick();
+    const onTouch = () => handleClick();
     window.addEventListener('keydown', onKey);
+    window.addEventListener('pointerdown', onPointer, { once: true, passive: true });
     window.addEventListener('wheel', onWheel, { once: true, passive: true });
     window.addEventListener('touchstart', onTouch, { once: true, passive: true });
     return () => {
       window.removeEventListener('keydown', onKey);
+      window.removeEventListener('pointerdown', onPointer);
       window.removeEventListener('wheel', onWheel);
       window.removeEventListener('touchstart', onTouch);
     };
-  }, [diveTriggered]);
+  }, [diveTriggered, handleClick]);
 
   return (
     <div
@@ -674,7 +667,7 @@ export default function WelcomeScreen({ onEnter }) {
             {diveTriggered ? '⬇ DIVING…' : '⬇ DIVE IN ⬇'}
           </button>
           <span className="dive-hint">
-            {diveTriggered ? 'Watch the diver leap!' : 'scroll · click · or press Enter to dive'}
+            {diveTriggered ? 'Watch the diver leap!' : 'The boat is sailing in · click anywhere to dive'}
           </span>
         </div>
       </div>
