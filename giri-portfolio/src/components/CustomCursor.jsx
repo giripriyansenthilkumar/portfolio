@@ -49,11 +49,15 @@ export default function CustomCursor({ isWelcome }) {
 
   return (
     <>
-      {/* Dot: visible on welcome, hidden once 3-D diver takes over */}
+      {/* Keep the pointer as a light for the diver to follow underwater. */}
       <div
         className="cursor-dot"
         ref={dotRef}
-        style={{ opacity: isWelcome ? 1 : 0 }}
+        style={{
+          opacity: 1,
+          width: isWelcome ? '8px' : '10px',
+          height: isWelcome ? '8px' : '10px',
+        }}
       />
       {/* Ring: always shown — acts as sonar ping around the diver */}
       <div

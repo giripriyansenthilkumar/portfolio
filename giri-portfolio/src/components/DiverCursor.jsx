@@ -21,12 +21,28 @@ function spawnBubble(x, y) {
   setTimeout(() => b.remove(), 2300);
 }
 
+function CursorLight() {
+  const lightRef = useRef();
+  const { size } = useThree();
+
+  useFrame(() => {
+    if (!lightRef.current) return;
+    lightRef.current.position.set(
+      MS.x - size.width / 2,
+      size.height / 2 - MS.y,
+      40,
+    );
+  });
+
+  return <pointLight ref={lightRef} color="#72f5ff" intensity={2.2} distance={320} />;
+}
+
 /* ══════════════════════════════════════════════════════
    3-D diver model rendered inside R3F Canvas
 ══════════════════════════════════════════════════════ */
 function Diver3D() {
   const groupRef = useRef();
-  const { scene, animations } = useGLTF('/diver_copy.glb');
+  const { scene, animations } = useGLTF(`${import.meta.env.BASE_URL}diver.glb`);
   const { actions } = useAnimations(animations, groupRef);
   const { size } = useThree();
 
@@ -176,6 +192,7 @@ export default function DiverCursor({ isWelcome }) {
       <pointLight position={[-5, 5, 8]} intensity={1.7} color="#00e5ff" distance={500} />
       <pointLight position={[5, -3, 5]} intensity={0.5} color="#0044bb" distance={400} />
       <hemisphereLight args={["#002244", "#001133", 0.4]} />
+      <CursorLight />
 
       {/* Suspense: shows nothing while GLB loads, then model appears */}
       <Suspense fallback={null}>
